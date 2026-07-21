@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-21
 
-**Status:** Draft — awaiting written-spec review
+**Status:** Approved
 
 **Vision:** [`docs/concept.md`](../../concept.md)
 
