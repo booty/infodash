@@ -10,7 +10,7 @@ module InfoDash
     class Queue
       ACTIVE_STATES = %w[queued leased].freeze
 
-      def initialize(database, clock: Time)
+      def initialize(database, clock: Clock.new)
         @database = database
         @jobs = database[:jobs]
         @clock = clock
