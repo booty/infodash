@@ -33,10 +33,12 @@ module InfoDash
     end
 
     # Versioned migrations preserve deploy history; repository-side auto-creation
-    # would make schema changes implicit.
+    # would make schema changes implicit. Plan migrations use grouped numbers
+    # (001 foundation, 010 jobs, 011 attempts), so explicitly permit reserved gaps
+    # rather than creating empty placeholder files.
     # https://sequel.jeremyevans.net/rdoc/files/doc/migration_rdoc.html
     def migrate(database, directory: MIGRATIONS_PATH)
-      Sequel::Migrator.run(database, directory)
+      Sequel::Migrator.run(database, directory, allow_missing_migration_files: true)
     end
   end
 end

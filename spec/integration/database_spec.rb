@@ -22,10 +22,18 @@ RSpec.describe InfoDash::Database, type: :integration do
         :profile_sources,
         :api_tokens,
         :token_capabilities,
-        :token_profile_grants
+        :token_profile_grants,
+        :jobs,
+        :source_runtime_states
       )
-      expect(database[:schema_info].get(:version)).to eq(1)
-      expect(Sequel::Migrator.is_current?(database, InfoDash::Database::MIGRATIONS_PATH)).to be(true)
+      expect(database[:schema_info].get(:version)).to eq(10)
+      expect(
+        Sequel::Migrator.is_current?(
+          database,
+          InfoDash::Database::MIGRATIONS_PATH,
+          allow_missing_migration_files: true
+        )
+      ).to be(true)
     end
   end
 end

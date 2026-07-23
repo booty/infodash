@@ -37,6 +37,7 @@ RSpec.configure do |config|
   config.include RequestHelpers, type: :request
   config.include FixtureHelpers
   config.include DatabaseHelpers, type: :integration
+  config.include ThreadHelpers
   # Random ordering finds state leaks. A fixed printed seed keeps failures
   # reproducible rather than accepting nondeterministic tests.
   config.order = :random
