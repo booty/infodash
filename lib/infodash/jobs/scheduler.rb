@@ -8,6 +8,8 @@ module InfoDash
     class Scheduler
       JITTER_PERCENT = 0.05
 
+      attr_reader :last_tick_at
+
       def initialize(queue:, runtime_states:, registry:, clock: Clock.new, random: Random.new)
         @queue = queue
         @runtime_states = runtime_states
@@ -19,6 +21,7 @@ module InfoDash
       def tick(sources:)
         sources.each do |source|
           next unless source.enabled
+          next unless @registry.registered?(source.type)
 
           registration = @registry.fetch(source.type)
           next unless registration.pull
@@ -33,6 +36,7 @@ module InfoDash
             unique_key: "fetch_source:#{source.id}"
           )
         end
+        @last_tick_at = @clock.now
       end
 
       def record_success(source:, completed_at:)

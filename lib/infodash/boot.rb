@@ -1,29 +1,23 @@
 # frozen_string_literal: true
 
 module InfoDash
-  # Runtime makes resource ownership explicit: Boot creates the Rack app and
-  # Sequel pool; whichever entry point owns the process must call shutdown.
-  class Runtime
-    attr_reader :app, :config, :database
-
-    def initialize(app:, config:, database:)
-      @app = app
-      @config = config
-      @database = database
-    end
-
-    def shutdown
-      database.disconnect
-    end
-  end
-
   module Boot
     module_function
 
     # This is the composition root. Keeping construction here leaves routes,
     # policies, and repositories narrow and shows startup order in one place. A
     # service locator or framework callbacks would hide those dependencies.
-    def call(config_path:, secrets_path:, loader: Config::Loader.new)
+    def call(
+      config_path:,
+      secrets_path:,
+      loader: Config::Loader.new,
+      source_registry: Sources::Registry.new,
+      handlers: Jobs::HandlerRegistry.new,
+      clock: Clock.new,
+      random: Random.new,
+      logger: Jobs::StderrLogger.new,
+      install_signal_handlers: true
+    )
       # Validate before opening SQLite so bad operator input cannot partially
       # activate. Reconciliation waits until migrations establish the schema.
       config = loader.load(config_path: config_path, secrets_path: secrets_path)
@@ -40,15 +34,36 @@ module InfoDash
       tokens = Repositories::TokenRepository.new(database)
       Config::Reconciler.new(database:, profiles:, sources:, tokens:).call(config)
 
+      queue = Jobs::Queue.new(database, clock: clock)
+      runtime_states = Repositories::SourceRuntimeRepository.new(database, clock: clock)
+      scheduler = Jobs::Scheduler.new(
+        queue: queue,
+        runtime_states: runtime_states,
+        registry: source_registry,
+        clock: clock,
+        random: random
+      )
+      scheduler.tick(sources: sources.all)
+      worker_pool = Jobs::WorkerPool.new(
+        queue: queue,
+        handlers: handlers,
+        size: config.worker_count,
+        clock: clock,
+        logger: logger
+      ).start
+
       app = API.build(
         token_verifier: Auth::TokenVerifier.new(tokens),
         policy: Auth::Policy.new(profiles),
         readiness: readiness(database)
       )
-      Runtime.new(app:, config:, database:)
+      runtime = Runtime.new(app:, config:, database:, scheduler:, worker_pool:)
+      runtime.install_signal_handlers if install_signal_handlers
+      runtime
     # Release the pool on partial boot and preserve the original failure for the
     # CLI or service manager to report.
     rescue
+      worker_pool&.stop(grace_seconds: 0)
       database&.disconnect
       raise
     end

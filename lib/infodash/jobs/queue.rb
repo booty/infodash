@@ -14,11 +14,13 @@ module InfoDash
         @database = database
         @jobs = database[:jobs]
         @clock = clock
+        @listeners = []
+        @listeners_mutex = Mutex.new
       end
 
       def enqueue(kind:, arguments:, available_at:, unique_key: nil)
         now = current_time
-        @database.transaction(mode: :immediate) do
+        id = @database.transaction(mode: :immediate) do
           existing = active_unique(unique_key)
           next existing.fetch(:id) if existing
 
@@ -33,6 +35,15 @@ module InfoDash
             updated_at: now
           )
         end
+        listeners.each(&:call)
+        id
+      end
+
+      # Workers subscribe to enqueue events so an idle pool wakes immediately.
+      # The durable row remains the source of truth; this callback is only a hint.
+      def subscribe(&listener)
+        @listeners_mutex.synchronize { @listeners << listener }
+        listener
       end
 
       def claim(now:, lease_seconds:)
@@ -94,10 +105,16 @@ module InfoDash
       end
 
       def next_available_at
-        @jobs.where(state: "queued").min(:available_at)&.utc
+        # Selecting the declared column preserves Sequel's DateTime conversion;
+        # SQLite's MIN aggregate has no declared type and returns raw text.
+        @jobs.where(state: "queued").order(:available_at).get(:available_at)&.utc
       end
 
       private
+
+      def listeners
+        @listeners_mutex.synchronize { @listeners.dup }
+      end
 
       def active_unique(unique_key)
         return unless unique_key

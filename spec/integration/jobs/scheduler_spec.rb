@@ -51,6 +51,7 @@ RSpec.describe InfoDash::Jobs::Scheduler, type: :integration do
       2.times { scheduler.tick(sources: sources.all) }
       job = queue.claim(now: clock.now, lease_seconds: 60)
 
+      expect(scheduler.last_tick_at).to eq(clock.now)
       expect(job.kind).to eq("fetch_source")
       expect(job.arguments).to eq("source_id" => "weather-feed")
       expect(queue.claim(now: clock.now, lease_seconds: 60)).to be_nil

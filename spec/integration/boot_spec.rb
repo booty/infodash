@@ -16,12 +16,18 @@ RSpec.describe InfoDash::Boot, type: :integration do
       # temp directory; loader parsing itself has dedicated tests.
       loader = instance_double(InfoDash::Config::Loader, load: config)
 
-      runtime = described_class.call(config_path: "config.yml", secrets_path: "secrets.yml", loader: loader)
+      runtime = described_class.call(
+        config_path: "config.yml",
+        secrets_path: "secrets.yml",
+        loader: loader,
+        install_signal_handlers: false
+      )
       request = Rack::MockRequest.new(runtime.app)
 
       expect(runtime.config).to eq(config)
       expect(runtime.database.tables).to include(:profiles, :sources, :api_tokens)
       expect(runtime.database[:profiles].where(id: "home")).to be_any
+      expect(runtime.worker_pool.worker_count).to eq(3)
       expect(request.get("/health/live").status).to eq(200)
 
       response = request.get(

@@ -21,6 +21,8 @@ RSpec.describe InfoDash::Sources::Registry do
     registration = registry.register("feed", **components)
 
     expect(registry.fetch("feed")).to equal(registration)
+    expect(registry.registered?("feed")).to be(true)
+    expect(registry.registered?("sensor")).to be(false)
     expect(registration.pull).to be(true)
     expect(registration).to be_frozen
   end

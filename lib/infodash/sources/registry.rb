@@ -37,6 +37,10 @@ module InfoDash
       def fetch(type)
         @registrations.fetch(type) { raise UnknownSourceType, type }
       end
+
+      def registered?(type)
+        @registrations.key?(type)
+      end
     end
   end
 end
