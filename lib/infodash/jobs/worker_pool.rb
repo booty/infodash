@@ -16,21 +16,30 @@ module InfoDash
     class WorkerPool
       WAIT_CEILING_SECONDS = 1.0
       SOURCE_BUSY_DELAY_SECONDS = 1
-      FAILURE_RETRY_SECONDS = 5
 
       attr_reader :size
 
-      def initialize(queue:, handlers:, size:, clock: Clock.new, logger: StderrLogger.new, lease_seconds: 60)
+      def initialize(
+        queue:,
+        handlers:,
+        size:,
+        clock: Clock.new,
+        logger: StderrLogger.new,
+        lease_seconds: 60,
+        retry_policy: RetryPolicy.new
+      )
         @queue = queue
         @handlers = handlers
         @size = size
         @clock = clock
         @logger = logger
         @lease_seconds = lease_seconds
+        @retry_policy = retry_policy
         @mutex = Mutex.new
         @condition = ConditionVariable.new
         @threads = []
         @active_sources = Set.new
+        @active_jobs = 0
         @stopping = false
         @queue.subscribe { wake }
       end
@@ -75,7 +84,7 @@ module InfoDash
       end
 
       def active_count
-        @mutex.synchronize { @active_sources.length }
+        @mutex.synchronize { @active_jobs }
       end
 
       private
@@ -99,18 +108,20 @@ module InfoDash
           return
         end
 
+        @mutex.synchronize { @active_jobs += 1 }
         begin
           @handlers.fetch(job.kind).call(job)
           @queue.complete(id: job.id, lease_token: job.lease_token)
         rescue UnknownJobKind => error
           log_error("unknown_job_kind", job: job, error: error)
-          retry_job(job, code: "unknown_job_kind", delay: FAILURE_RETRY_SECONDS)
+          retry_transient(job, code: "unknown_job_kind")
         rescue LeaseLost => error
           log_error("lease_lost", job: job, error: error)
         rescue => error
           log_error("handler_error", job: job, error: error)
-          retry_job(job, code: "handler_error", delay: FAILURE_RETRY_SECONDS)
+          retry_transient(job, code: "handler_error")
         ensure
+          @mutex.synchronize { @active_jobs -= 1 }
           release_source(source_id) if source_id
         end
       end
@@ -120,6 +131,18 @@ module InfoDash
           id: job.id,
           lease_token: job.lease_token,
           available_at: @clock.now + delay,
+          error_code: code
+        )
+      rescue LeaseLost => error
+        log_error("lease_lost", job: job, error: error)
+      end
+
+      def retry_transient(job, code:)
+        decision = @retry_policy.for_transient(failures: job.attempts, now: @clock.now)
+        @queue.retry_at(
+          id: job.id,
+          lease_token: job.lease_token,
+          available_at: decision.retry_at,
           error_code: code
         )
       rescue LeaseLost => error

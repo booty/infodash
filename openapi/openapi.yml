@@ -281,22 +281,26 @@ components:
         source_id:
           type: string
         last_success_at:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
-          nullable: true
         last_attempt_at:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
-          nullable: true
         next_run_at:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
-          nullable: true
         consecutive_failures:
           type: integer
         attention_code:
-          type: string
-          nullable: true
+          type:
+            - string
+            - "null"
     AttemptSummary:
       type: object
       additionalProperties: false
@@ -310,11 +314,13 @@ components:
         outcome:
           type: string
         error_code:
-          type: string
-          nullable: true
+          type:
+            - string
+            - "null"
         duration_ms:
-          type: integer
-          nullable: true
+          type:
+            - integer
+            - "null"
         started_at:
           type: string
           format: date-time
@@ -330,8 +336,9 @@ components:
           items:
             $ref: "#/components/schemas/AttemptSummary"
         next_cursor:
-          type: string
-          nullable: true
+          type:
+            - string
+            - "null"
     AttemptStage:
       type: object
       additionalProperties: false
@@ -361,24 +368,30 @@ components:
             correlation_id:
               type: string
             classification:
-              type: string
-              nullable: true
+              type:
+                - string
+                - "null"
             error_message:
-              type: string
-              nullable: true
+              type:
+                - string
+                - "null"
             http_status:
-              type: integer
-              nullable: true
+              type:
+                - integer
+                - "null"
             bytes_received:
-              type: integer
-              nullable: true
+              type:
+                - integer
+                - "null"
             items_processed:
-              type: integer
-              nullable: true
+              type:
+                - integer
+                - "null"
             completed_at:
-              type: string
+              type:
+                - string
+                - "null"
               format: date-time
-              nullable: true
             stages:
               type: array
               items:

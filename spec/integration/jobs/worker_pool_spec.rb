@@ -51,6 +51,7 @@ RSpec.describe InfoDash::Jobs::WorkerPool, type: :integration do
       pool = build_pool(queue: queue, registry: registry)
       pool.start
       eventually { expect(queue.leased_count).to eq(1) }
+      expect(pool.active_count).to eq(1)
 
       stopper = Thread.new { pool.stop(grace_seconds: 2) }
       gate << true

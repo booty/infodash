@@ -98,11 +98,27 @@ RSpec.describe "OpenAPI response contract", type: :request do
     YAML.safe_load_file(File.expand_path("../../openapi/openapi.yml", __dir__), aliases: true)
   end
   let(:schema) do
-    compatibility_document = document.merge("openapi" => "3.0.3")
+    compatibility_document = committee_compatibility(document).merge("openapi" => "3.0.3")
     Committee::Drivers.load_from_data(
       compatibility_document,
       parser_options: {strict_reference_validation: true}
     )
+  end
+
+  def committee_compatibility(value)
+    case value
+    when Hash
+      converted = value.to_h { |key, nested| [key, committee_compatibility(nested)] }
+      if converted["type"].is_a?(Array) && converted["type"].include?("null")
+        converted["type"] = (converted["type"] - ["null"]).first
+        converted["nullable"] = true
+      end
+      converted
+    when Array
+      value.map { |nested| committee_compatibility(nested) }
+    else
+      value
+    end
   end
   let(:app) do
     Committee::Middleware::ResponseValidation.new(
@@ -149,5 +165,19 @@ RSpec.describe "OpenAPI response contract", type: :request do
 
     get "/v1/profiles/home/sources/weather-feed/attempts/1"
     expect(last_response.status).to eq(200)
+  end
+
+  it "uses JSON Schema nullability in the normative OpenAPI 3.1 schemas" do
+    source_status = document.dig("components", "schemas", "SourceStatus")
+    response = {
+      "source_id" => "weather-feed",
+      "last_success_at" => nil,
+      "last_attempt_at" => nil,
+      "next_run_at" => nil,
+      "consecutive_failures" => 0,
+      "attention_code" => nil
+    }
+
+    expect(JSONSchemer.schema(source_status).valid?(response)).to be(true)
   end
 end
