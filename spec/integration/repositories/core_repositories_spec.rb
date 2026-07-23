@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# Repositories are the only SQL boundary. These examples verify their immutable
+# records, relational constraints, and non-destructive configuration semantics.
 RSpec.describe "core repositories", type: :integration do
   let(:clock) { -> { Time.utc(2026, 7, 22, 12, 0, 0) } }
   let(:profile) { InfoDash::ProfileConfig.new(id: "home", name: "Home") }

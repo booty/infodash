@@ -1,3 +1,5 @@
+# Canonical valid fixture shared by loader, reconciliation, boot, and Rake tests.
+# Absolute /tmp paths prevent runtime data from entering the checkout.
 environment: test
 database_path: /tmp/infodash-test.sqlite3
 bind: 127.0.0.1
@@ -21,6 +23,7 @@ profile_sources:
   - profile: home
     source: weather-feed
 tokens:
+  # Matching plaintext exists only in valid-secrets.yml.
   - name: home-read
     secret: home_read_token
     capabilities:

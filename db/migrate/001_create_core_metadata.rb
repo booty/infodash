@@ -1,5 +1,8 @@
 # frozen_string_literal: true
 
+# Sequel migrations are reversible schema history. This first migration stores
+# only shared control metadata; source-family content arrives in later plans.
+# https://sequel.jeremyevans.net/rdoc/files/doc/migration_rdoc.html
 Sequel.migration do
   change do
     create_table(:profiles) do
@@ -21,6 +24,8 @@ Sequel.migration do
       DateTime :updated_at, null: false
     end
 
+    # Explicit join tables make sharing and authorization visible in SQL. Foreign
+    # keys restrict deleting configured identities while links still reference them.
     create_table(:profile_sources) do
       primary_key :id
       String :profile_id, null: false
@@ -31,6 +36,8 @@ Sequel.migration do
       index :source_id
     end
 
+    # Never add a plaintext column here. A unique digest permits indexed lookup;
+    # the verifier still performs a timing-safe equality check on the candidate.
     create_table(:api_tokens) do
       String :name, primary_key: true
       String :digest, null: false, unique: true
@@ -38,6 +45,8 @@ Sequel.migration do
       DateTime :updated_at, null: false
     end
 
+    # Normalize capabilities and grants rather than serializing arrays, allowing
+    # database constraints to reject unsupported/duplicate authorization state.
     create_table(:token_capabilities) do
       primary_key :id
       String :token_name, null: false

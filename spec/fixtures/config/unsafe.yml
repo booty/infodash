@@ -1,1 +1,2 @@
+# Psych object tags must fail before any application object is constructed.
 --- !ruby/object:Object {}

@@ -2,8 +2,12 @@
 
 module InfoDash
   module Repositories
+    # Repository return values are immutable snapshots, not live ORM models.
+    # This prevents route code from issuing surprise SQL or mutating persistence.
     ProfileRecord = Data.define(:id, :name, :created_at, :updated_at)
 
+    # Profiles and their source visibility links share one repository because the
+    # authorization policy needs one narrow linked? predicate, not raw datasets.
     class ProfileRepository
       def initialize(database, clock: -> { Time.now.utc })
         @database = database
@@ -12,6 +16,9 @@ module InfoDash
         @clock = clock
       end
 
+      # Stable text IDs come from YAML. SQLite's conflict update preserves the
+      # original creation timestamp while applying operator-controlled names.
+      # https://sequel.jeremyevans.net/rdoc/files/doc/dataset_basics_rdoc.html
       def upsert_all(profiles)
         now = current_time
         @database.transaction do
@@ -32,6 +39,8 @@ module InfoDash
         @profiles.order(:id).all.map { |row| build(row) }.freeze
       end
 
+      # Links are the complete desired set, so replace them transactionally.
+      # Diffing individual rows would add complexity without preserving user data.
       def replace_all_links(links)
         @database.transaction do
           @links.delete
@@ -41,6 +50,8 @@ module InfoDash
         end
       end
 
+      # Expose a boolean authorization fact rather than the dataset itself; SQL
+      # remains confined to repositories.
       def linked?(profile_id:, source_id:)
         @links.where(profile_id: profile_id, source_id: source_id).any?
       end

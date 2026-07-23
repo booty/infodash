@@ -3,7 +3,11 @@
 
 require "bundler/setup"
 
+# Run directly from a checkout. Packaging InfoDash as a gem was unnecessary for
+# a single-installation service, so the executable exposes lib explicitly.
 $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "infodash/cli"
 
+# CLI.run returns a status instead of exiting internally, which lets tests cover
+# dispatch without spawning a child process.
 exit InfoDash::CLI.run(ARGV)

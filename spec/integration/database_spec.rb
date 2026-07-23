@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# Connection settings are runtime guarantees, not implementation trivia: losing
+# WAL or foreign keys changes concurrency and integrity behavior on the Pi.
 RSpec.describe InfoDash::Database, type: :integration do
   it "opens SQLite with the required safety settings" do
     with_test_database(migrate: false) do |database|

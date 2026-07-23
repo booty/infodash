@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# Protect the security boundary from YAML text to immutable typed values,
+# including the guarantee that plaintext tokens disappear after loading.
 RSpec.describe InfoDash::Config::Loader do
   subject(:loader) { described_class.new }
 

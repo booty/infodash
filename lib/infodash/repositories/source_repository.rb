@@ -2,6 +2,8 @@
 
 module InfoDash
   module Repositories
+    # SourceRecord separates persisted identity/control metadata from the
+    # source-family content tables introduced by later plans.
     SourceRecord = Data.define(
       :id,
       :type,
@@ -14,6 +16,8 @@ module InfoDash
       :updated_at
     )
 
+    # A stable source ID cannot silently switch adapters: feed and sensor data have
+    # different semantics and tables. Operators must choose a new ID instead.
     class SourceTypeChanged < StandardError; end
 
     class SourceRepository
@@ -23,6 +27,8 @@ module InfoDash
         @clock = clock
       end
 
+      # Upsert mutable settings but guard immutable type before writing anything.
+      # The outer reconciler transaction rolls back other config changes too.
       def upsert_all(sources)
         now = current_time
         @database.transaction do
@@ -49,6 +55,8 @@ module InfoDash
         @sources.order(:id).all.map { |row| build(row) }.freeze
       end
 
+      # Configuration removal is reversible. Preserve the row rather than cascade
+      # deleting collected data; an explicit purge command will own destruction.
       def disable_missing(ids)
         dataset = ids.empty? ? @sources : @sources.exclude(id: ids)
         dataset.update(enabled: false, updated_at: current_time)
@@ -56,6 +64,8 @@ module InfoDash
 
       private
 
+      # Flexible family-specific structures remain JSON, while common identity,
+      # enablement, and timestamps stay relational and indexable.
       def serialized_attributes(source)
         {
           type: source.type,

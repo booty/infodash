@@ -4,6 +4,10 @@ require "json_schemer"
 
 module InfoDash
   module Config
+    # JSON Schema owns shape; Ruby owns relationships across config and secrets.
+    # Encoding cross-document rules as custom schema extensions was rejected as
+    # less readable and harder to report precisely.
+    # https://github.com/davishmcclurg/json_schemer
     class Validator
       SCHEMA_PATH = File.expand_path("../../../config/schema.json", __dir__)
 
@@ -11,6 +15,7 @@ module InfoDash
         @schema = schema
       end
 
+      # Sort for stable CLI output regardless of discovery order.
       def call(document, secrets:)
         errors = schema_errors(document)
         errors.concat(reference_errors(document, secrets))
@@ -30,6 +35,8 @@ module InfoDash
         end
       end
 
+      # Sets keep repeated identity checks linear while JSON-pointer paths tell an
+      # operator exactly which link or grant is invalid.
       def reference_errors(document, secrets)
         profiles = Array(document["profiles"]).filter_map { |profile| profile["id"] }.to_set
         sources = Array(document["sources"]).filter_map { |source| source["id"] }.to_set
@@ -97,6 +104,7 @@ module InfoDash
         end
       end
 
+      # Measure bytes, not characters: entropy must not vary with text encoding.
       def token_length_errors(document, token_secrets)
         Array(document["tokens"]).each_with_index.filter_map do |token, index|
           value = token_secrets[token["secret"]]

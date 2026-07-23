@@ -3,7 +3,11 @@
 require "spec_helper"
 require "infodash/cli"
 
+# Inject command callables so exit codes and output are deterministic without
+# launching Puma or mutating a configured database.
 RSpec.describe InfoDash::CLI do
+  # Regression: `require "puma"` alone does not define the configuration and
+  # launcher classes used by the real server path.
   it "loads the Puma classes required by the real server path" do
     expect(Puma::Configuration).to be_a(Class)
     expect(Puma::Launcher).to be_a(Class)

@@ -4,6 +4,8 @@ require "committee"
 require "spec_helper"
 require "yaml"
 
+# Committee validates real Rack responses against the normative client schemas.
+# https://github.com/interagent/committee
 RSpec.describe "OpenAPI response contract", type: :request do
   let(:raw_token) { "a" * 64 }
   let(:record) do
@@ -34,6 +36,10 @@ RSpec.describe "OpenAPI response contract", type: :request do
       readiness: -> { {"configuration" => true, "database" => true} }
     )
   end
+  # Committee 5.6 intentionally rejects OpenAPI 3.1. The source contract remains
+  # 3.1; changing only the version in memory supplies Committee a compatible 3.0
+  # view of the same paths and response schemas. Duplicating a second spec file
+  # was rejected because the two documents could drift.
   let(:schema) do
     document = YAML.safe_load_file(File.expand_path("../../openapi/openapi.yml", __dir__), aliases: true)
     compatibility_document = document.merge("openapi" => "3.0.3")

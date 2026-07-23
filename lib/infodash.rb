@@ -3,6 +3,9 @@
 require "json"
 require "roda"
 
+# Explicit requires are the modular monolith's load map. An autoloader could
+# infer constants, but visible ordering avoids another runtime convention in a
+# small codebase. Architecture rationale: docs/decisions/001-modular-monolith.md.
 require_relative "infodash/api"
 require_relative "infodash/config/errors"
 require_relative "infodash/config/validator"

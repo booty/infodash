@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# Reconciliation tests use real constraints and transactions because the core
+# promise is atomic desired-state activation, including rollback behavior.
 RSpec.describe InfoDash::Config::Reconciler, type: :integration do
   let(:clock) { -> { Time.utc(2026, 7, 22, 12) } }
 

@@ -4,6 +4,9 @@ require "digest"
 require "yaml"
 
 module InfoDash
+  # Typed, immutable values form the boundary between operator YAML and runtime
+  # code. Passing raw Hashes onward was rejected because misspelled keys and
+  # mutation would turn boot errors into runtime surprises.
   ProfileConfig = Data.define(:id, :name)
   SourceConfig = Data.define(:id, :type, :enabled, :schedule, :retention, :settings, :secret_refs)
   TokenConfig = Data.define(:name, :digest, :capabilities, :profiles)
@@ -27,6 +30,8 @@ module InfoDash
         @validator = validator
       end
 
+      # Construct runtime values only after both documents and every cross-file
+      # reference are valid.
       def load(config_path:, secrets_path:)
         document = safe_load(config_path)
         secrets = safe_load(secrets_path)
@@ -38,6 +43,9 @@ module InfoDash
 
       private
 
+      # Reject Ruby object tags and aliases: configuration needs only ordinary
+      # scalar/array/hash data, not general object deserialization.
+      # https://ruby-doc.org/stdlib/libdoc/psych/rdoc/Psych.html#method-c-safe_load_file
       def safe_load(path)
         YAML.safe_load_file(path, permitted_classes: [], permitted_symbols: [], aliases: false) || {}
       rescue Psych::Exception => error
@@ -45,6 +53,8 @@ module InfoDash
         raise Invalid.new(message: "Configuration must use safe YAML: #{detail}")
       end
 
+      # Deep immutability makes restart the only activation mechanism. Hot
+      # mutation was rejected to keep reconciliation deterministic.
       def build_config(document, secrets)
         AppConfig.new(
           environment: document.fetch("environment"),
@@ -80,6 +90,9 @@ module InfoDash
         end.freeze
       end
 
+      # Plaintext tokens exist only in secrets.yml and this stack frame. Runtime
+      # values receive digests only. Validation requires at least 32 random bytes,
+      # so an offline preimage attack does not need a password-style slow hash.
       def build_tokens(document, secrets)
         token_secrets = secrets.fetch("tokens")
         document.fetch("tokens").map do |token|
@@ -102,6 +115,8 @@ module InfoDash
         ).freeze
       end
 
+      # Freezing only AppConfig would leave nested settings mutable; recurse into
+      # every collection and key.
       def deep_freeze(value)
         case value
         when Hash

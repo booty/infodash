@@ -2,6 +2,8 @@
 
 module InfoDash
   module Repositories
+    # TokenRecord intentionally exposes only a digest and grants. Plaintext exists
+    # in secrets.yml/client configuration and never reaches persistence.
     TokenRecord = Data.define(:name, :digest, :capabilities, :profiles, :created_at, :updated_at)
 
     class TokenRepository
@@ -13,6 +15,9 @@ module InfoDash
         @clock = clock
       end
 
+      # Tokens are desired configuration, not user-created accounts. Replacing all
+      # rows in one transaction removes revoked grants without leaving stale joins.
+      # A patch API was rejected because token lifecycle is restart-controlled.
       def replace_all(tokens)
         now = current_time
         @database.transaction do
@@ -23,6 +28,8 @@ module InfoDash
         end
       end
 
+      # Digest lookup narrows candidates before TokenVerifier performs the final
+      # timing-safe comparison. No method accepts or returns plaintext.
       def find_by_digest(digest)
         row = @tokens.where(digest: digest).first
         build(row)

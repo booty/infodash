@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# Exercise authentication through Rack headers and the real error renderer. Unit
+# verifier tests alone would not catch route wiring or 401/403 mapping mistakes.
 RSpec.describe "API authentication", type: :request do
   let(:raw_token) { "a" * 64 }
   let(:digest) { Digest::SHA256.hexdigest(raw_token) }
@@ -15,6 +17,8 @@ RSpec.describe "API authentication", type: :request do
       updated_at: Time.utc(2026, 7, 22)
     ).freeze
   end
+  # A complete in-memory boundary fake is sufficient here; SQLite behavior is
+  # covered separately, while this spec focuses on HTTP authentication outcomes.
   let(:token_repository) do
     Class.new do
       def initialize(record)

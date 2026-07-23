@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# Prove authorization ordering and, critically, that different private-resource
+# failures remain indistinguishable to callers.
 RSpec.describe InfoDash::Auth::Policy do
   let(:links) do
     Class.new do

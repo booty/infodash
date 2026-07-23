@@ -7,6 +7,9 @@ require "puma/launcher"
 require_relative "../infodash"
 
 module InfoDash
+  # A small OptionParser dispatcher is enough for Phase 1. Thor or another CLI
+  # framework would add a dependency before the command surface justifies it.
+  # https://ruby-doc.org/stdlib/libdoc/optparse/rdoc/OptionParser.html
   module CLI
     USAGE = <<~TEXT
       Usage: bin/infodash COMMAND [--config PATH] [--secrets PATH]
@@ -21,6 +24,9 @@ module InfoDash
 
     module_function
 
+    # Injected callables keep parsing and exit statuses testable without launching
+    # Puma or touching disk. Defaults bind the same production methods used by
+    # bin/infodash, so tests do not require a separate dispatcher.
     def run(
       arguments,
       output: $stdout,
@@ -45,6 +51,9 @@ module InfoDash
         return 64
       end
       0
+    # 64 (usage) and 78 (configuration) follow sysexits conventions, giving
+    # service managers more information than a generic status 1.
+    # https://man.freebsd.org/cgi/man.cgi?query=sysexits
     rescue OptionParser::ParseError => parse_error
       error.puts parse_error.message
       error.puts USAGE
@@ -76,6 +85,8 @@ module InfoDash
       Config::Loader.new.load(config_path:, secrets_path:)
     end
 
+    # Validate and migrate, but do not reconcile desired state. This lets an
+    # operator prepare schema without activating changed source/token metadata.
     def migrate_database(config_path:, secrets_path:)
       config = Config::Loader.new.load(config_path:, secrets_path:)
       database = Database.connect(
@@ -88,6 +99,9 @@ module InfoDash
       database&.disconnect
     end
 
+    # Puma owns the blocking run loop and calls runtime.app through Rack. Its Ruby
+    # API preserves the validated bind/port without duplicating CLI server flags.
+    # https://github.com/puma/puma
     def run_server(config_path:, secrets_path:)
       runtime = Boot.call(config_path:, secrets_path:)
       configuration = Puma::Configuration.new do |user_config|

@@ -3,6 +3,8 @@
 require "spec_helper"
 require "yaml"
 
+# Focus on semantic rules JSON Schema cannot express: cross-file secrets,
+# cross-record references, duplicates, and token entropy.
 RSpec.describe InfoDash::Config::Validator do
   subject(:validator) { described_class.new }
 

@@ -1,12 +1,17 @@
+# Safe development example only. Production should copy this structure to an
+# external, operator-owned file and override paths/credentials at service start.
 environment: development
 database_path: var/infodash.sqlite3
 bind: 127.0.0.1
 port: 9292
 worker_count: 3
+# Profiles are authorization/visibility scopes, not login accounts.
 profiles:
   - id: home
     name: Home
 sources:
+  # Sources are installation-wide and may be linked to multiple profiles. Define
+  # two source IDs when profiles need different credentials or transformations.
   - id: weather-feed
     type: feed
     enabled: true
@@ -21,6 +26,7 @@ profile_sources:
   - profile: home
     source: weather-feed
 tokens:
+  # This references a key in secrets.yml; plaintext never belongs in this file.
   - name: home-read
     secret: home_read_token
     capabilities:

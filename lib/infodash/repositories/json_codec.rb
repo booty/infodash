@@ -2,6 +2,10 @@
 
 module InfoDash
   module Repositories
+    # SQLite stores flexible source settings as JSON text. This codec centralizes
+    # deterministic serialization and immutable reads so repositories cannot
+    # disagree about JSON behavior. A schemaless document database was rejected;
+    # source settings are the flexible edge of an otherwise relational model.
     module JSONCodec
       module_function
 
@@ -13,6 +17,8 @@ module InfoDash
         deep_freeze(JSON.parse(value))
       end
 
+      # Sorted object keys produce stable bytes for tests, diagnostics, and future
+      # cache/version calculations. JSON object semantics do not depend on order.
       def canonical(value)
         case value
         when Hash
@@ -24,6 +30,8 @@ module InfoDash
         end
       end
 
+      # JSON.parse returns mutable containers; freeze them before records leave
+      # the repository boundary.
       def deep_freeze(value)
         case value
         when Hash

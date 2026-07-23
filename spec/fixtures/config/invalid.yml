@@ -1,3 +1,5 @@
+# Combines schema, duplicate, and reference failures so one validation run must
+# return a complete, stably ordered correction list.
 environment: test
 database_path: /tmp/infodash-test.sqlite3
 bind: 127.0.0.1

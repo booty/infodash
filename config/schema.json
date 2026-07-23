@@ -1,5 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "This schema validates document shape only. Config::Validator handles cross-document IDs and secret references because JSON Schema cannot clearly express those relationships.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -40,10 +41,12 @@
   },
   "$defs": {
     "stable_id": {
+      "$comment": "Stable IDs become database keys and API identifiers; restricting their syntax avoids case-folding and URL-encoding ambiguity.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{0,62}$"
     },
     "secret_id": {
+      "$comment": "Secret-map keys may use underscores for operator readability, unlike public stable IDs that can appear in URLs.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_-]{0,62}$"
     },
@@ -57,6 +60,7 @@
       }
     },
     "source": {
+      "$comment": "Common source controls are strict; family-specific settings remain an object and will be validated by the selected source adapter in later plans.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "type", "enabled", "schedule", "retention", "settings", "secret_refs"],
@@ -98,6 +102,7 @@
       }
     },
     "token": {
+      "$comment": "Token entries name a secret rather than containing plaintext. Capabilities and profile grants must both be non-empty so a configured token is meaningful.",
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "secret", "capabilities", "profiles"],

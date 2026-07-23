@@ -2,9 +2,13 @@
 
 require "spec_helper"
 
+# Readiness semantics belong at the request boundary because both the component
+# payload and the 200/503 status are part of the public API contract.
 RSpec.describe "health endpoints", type: :request do
   let(:raw_token) { "a" * 64 }
   let(:digest) { Digest::SHA256.hexdigest(raw_token) }
+  # Mutating this test-owned probe result models a component changing after boot;
+  # production receives a callable for the same request-time behavior.
   let(:components) { {"configuration" => true, "database" => true} }
   let(:record) do
     InfoDash::Repositories::TokenRecord.new(

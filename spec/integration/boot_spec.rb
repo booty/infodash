@@ -3,6 +3,8 @@
 require "spec_helper"
 require "tmpdir"
 
+# Cover the full composition root with a real temporary database and Rack app.
+# Narrow unit tests cannot prove migration, reconciliation, and injection align.
 RSpec.describe InfoDash::Boot, type: :integration do
   it "loads, migrates, reconciles, and composes a runnable application" do
     Dir.mktmpdir("infodash-boot") do |directory|
@@ -10,6 +12,8 @@ RSpec.describe InfoDash::Boot, type: :integration do
         config_path: fixture("config/valid.yml"),
         secrets_path: fixture("config/valid-secrets.yml")
       ).with(database_path: File.join(directory, "infodash.sqlite3"))
+      # Inject a validated config only to redirect the database into this owned
+      # temp directory; loader parsing itself has dedicated tests.
       loader = instance_double(InfoDash::Config::Loader, load: config)
 
       runtime = described_class.call(config_path: "config.yml", secrets_path: "secrets.yml", loader: loader)

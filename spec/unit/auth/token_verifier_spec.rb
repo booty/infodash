@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# Keep cryptographic/header edge cases isolated from Rack routing. The repository
+# fake implements the complete one-method boundary used by TokenVerifier.
 RSpec.describe InfoDash::Auth::TokenVerifier do
   let(:raw_token) { "a" * 64 }
   let(:digest) { Digest::SHA256.hexdigest(raw_token) }

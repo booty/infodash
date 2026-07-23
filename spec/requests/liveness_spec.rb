@@ -2,6 +2,8 @@
 
 require "spec_helper"
 
+# This is the smallest Rack/Roda contract: supervisors need a detail-free probe
+# even before configuration, database readiness, or authentication succeeds.
 RSpec.describe "GET /health/live", type: :request do
   it "returns a detail-free liveness response" do
     get "/health/live"
