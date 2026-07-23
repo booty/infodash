@@ -24,9 +24,11 @@ RSpec.describe InfoDash::Database, type: :integration do
         :token_capabilities,
         :token_profile_grants,
         :jobs,
-        :source_runtime_states
+        :source_runtime_states,
+        :fetch_attempts,
+        :fetch_attempt_stages
       )
-      expect(database[:schema_info].get(:version)).to eq(10)
+      expect(database[:schema_info].get(:version)).to eq(11)
       expect(
         Sequel::Migrator.is_current?(
           database,
