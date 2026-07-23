@@ -25,6 +25,7 @@ tokens:
     secret: home_read_token
     capabilities:
       - read
+      - admin
     profiles:
       - home
 backup:
