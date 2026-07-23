@@ -1,0 +1,33 @@
+environment: development
+database_path: var/infodash.sqlite3
+bind: 127.0.0.1
+port: 9292
+worker_count: 3
+profiles:
+  - id: home
+    name: Home
+sources:
+  - id: weather-feed
+    type: feed
+    enabled: true
+    schedule:
+      interval_seconds: 900
+    retention:
+      seconds: 7776000
+    settings:
+      url: https://example.com/weather.xml
+    secret_refs: []
+profile_sources:
+  - profile: home
+    source: weather-feed
+tokens:
+  - name: home-read
+    secret: home_read_token
+    capabilities:
+      - read
+    profiles:
+      - home
+backup:
+  directory: var/backups
+  keep: 7
+  interval_seconds: 86400

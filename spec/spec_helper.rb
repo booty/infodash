@@ -20,8 +20,15 @@ module RequestHelpers
   end
 end
 
+module FixtureHelpers
+  def fixture(relative_path)
+    File.expand_path("fixtures/#{relative_path}", __dir__)
+  end
+end
+
 RSpec.configure do |config|
   config.include RequestHelpers, type: :request
+  config.include FixtureHelpers
   config.order = :random
   config.seed = 12_345
   Kernel.srand config.seed

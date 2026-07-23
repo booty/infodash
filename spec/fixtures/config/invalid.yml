@@ -1,0 +1,22 @@
+environment: test
+database_path: /tmp/infodash-test.sqlite3
+bind: 127.0.0.1
+port: 9292
+worker_count: 0
+profiles:
+  - id: home
+    name: Home
+sources: []
+profile_sources:
+  - profile: home
+    source: missing-feed
+tokens:
+  - name: broken
+    secret: missing_token
+    capabilities: []
+    profiles:
+      - missing-profile
+backup:
+  directory: /tmp/infodash-backups
+  keep: 0
+  interval_seconds: 0
