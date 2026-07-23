@@ -23,9 +23,11 @@ module InfoDash
           # Config errors are already sanitized, stable validation objects. Raw
           # YAML parser exceptions are normalized by Config::Loader first.
           envelope(422, "invalid_configuration", "Configuration is invalid", details: error.errors)
+        when InfoDash::Diagnostics::InvalidRequest
+          envelope(422, "invalid_request", error.message)
         when Repositories::SourceTypeChanged, Conflict
           envelope(409, "conflict", error.message)
-        when NotFound
+        when NotFound, InfoDash::Diagnostics::NotFound
           envelope(404, "not_found", "Resource not found")
         else
           envelope(

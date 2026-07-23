@@ -35,6 +35,13 @@ RSpec.describe InfoDash::Boot, type: :integration do
         "HTTP_AUTHORIZATION" => "Bearer #{"a" * 64}"
       )
       expect(response.status).to eq(200)
+      expect(JSON.parse(response.body).fetch("components")).to eq(
+        "configuration" => "ok",
+        "database" => "ok",
+        "scheduler" => "ok",
+        "workers" => "ok",
+        "queue_claim" => "ok"
+      )
     ensure
       runtime&.shutdown
       expect(runtime.database.pool.size).to eq(0) if runtime

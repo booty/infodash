@@ -23,6 +23,7 @@ RSpec.describe InfoDash::Jobs::Queue, type: :integration do
       claims = two_threads { queue.claim(now: clock.now, lease_seconds: 60) }.compact
 
       expect(claims.map(&:id)).to eq([id])
+      expect(queue.claim_healthy?).to be(true)
       expect { queue.complete(id: id, lease_token: "wrong") }
         .to raise_error(InfoDash::Jobs::LeaseLost)
       expect { queue.complete(id: id, lease_token: claims.first.lease_token) }

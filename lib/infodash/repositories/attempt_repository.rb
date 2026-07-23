@@ -74,6 +74,23 @@ module InfoDash
         build(@attempts.order(:id).first)
       end
 
+      def find_for_source(id:, source_id:)
+        build(@attempts.where(id: id, source_id: source_id).first)
+      end
+
+      def list(source_id:, limit:, before_started_at: nil, before_id: nil)
+        dataset = @attempts.where(source_id: source_id)
+        if before_started_at && before_id
+          dataset = dataset.where(
+            Sequel.|(
+              Sequel[:started_at] < before_started_at,
+              Sequel.&({started_at: before_started_at}, Sequel[:id] < before_id)
+            )
+          )
+        end
+        dataset.order(Sequel.desc(:started_at), Sequel.desc(:id)).limit(limit).map { |row| build(row) }.freeze
+      end
+
       private
 
       def build(row)

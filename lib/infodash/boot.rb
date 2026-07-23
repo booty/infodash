@@ -52,10 +52,29 @@ module InfoDash
         logger: logger
       ).start
 
+      attempts = Repositories::AttemptRepository.new(database, clock: clock)
+      diagnostics = Diagnostics::Service.new(
+        policy: Auth::Policy.new(profiles),
+        runtime_states: runtime_states,
+        attempts: attempts,
+        worker_pool: worker_pool,
+        scheduler: scheduler,
+        queue: queue,
+        clock: clock
+      )
+
       app = API.build(
         token_verifier: Auth::TokenVerifier.new(tokens),
         policy: Auth::Policy.new(profiles),
-        readiness: readiness(database)
+        readiness: readiness(
+          database: database,
+          scheduler: scheduler,
+          worker_pool: worker_pool,
+          queue: queue,
+          expected_workers: config.worker_count,
+          clock: clock
+        ),
+        diagnostics: diagnostics
       )
       runtime = Runtime.new(app:, config:, database:, scheduler:, worker_pool:)
       runtime.install_signal_handlers if install_signal_handlers
@@ -69,12 +88,25 @@ module InfoDash
     end
 
     # Probe at request time; successful boot is not proof SQLite remains healthy.
-    def readiness(database)
+    def readiness(database:, scheduler:, worker_pool:, queue:, expected_workers:, clock:)
       lambda do
         database_healthy = database.test_connection
-        {"configuration" => true, "database" => database_healthy}
+        scheduler_healthy = scheduler.last_tick_at && scheduler.last_tick_at >= clock.now - 60
+        {
+          "configuration" => true,
+          "database" => database_healthy,
+          "scheduler" => !!scheduler_healthy,
+          "workers" => worker_pool.worker_count == expected_workers,
+          "queue_claim" => queue.claim_healthy?
+        }
       rescue Sequel::Error
-        {"configuration" => true, "database" => false}
+        {
+          "configuration" => true,
+          "database" => false,
+          "scheduler" => false,
+          "workers" => worker_pool.worker_count == expected_workers,
+          "queue_claim" => false
+        }
       end
     end
     private_class_method :readiness

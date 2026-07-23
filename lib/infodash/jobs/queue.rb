@@ -16,6 +16,7 @@ module InfoDash
         @clock = clock
         @listeners = []
         @listeners_mutex = Mutex.new
+        @claim_healthy = true
       end
 
       def enqueue(kind:, arguments:, available_at:, unique_key: nil)
@@ -47,7 +48,7 @@ module InfoDash
       end
 
       def claim(now:, lease_seconds:)
-        @database.transaction(mode: :immediate) do
+        job = @database.transaction(mode: :immediate) do
           row = eligible(now.utc).order(:available_at, :id).first
           next unless row
 
@@ -61,6 +62,11 @@ module InfoDash
           )
           build(@jobs.where(id: row.fetch(:id)).first)
         end
+        @claim_healthy = true
+        job
+      rescue Sequel::Error
+        @claim_healthy = false
+        raise
       end
 
       def complete(id:, lease_token:)
@@ -102,6 +108,14 @@ module InfoDash
 
       def leased_count
         @jobs.where(state: "leased").count
+      end
+
+      def queued_count
+        @jobs.where(state: "queued").count
+      end
+
+      def claim_healthy?
+        @claim_healthy
       end
 
       def next_available_at

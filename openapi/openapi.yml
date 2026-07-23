@@ -46,7 +46,124 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Readiness"
+  /v1/admin/runtime:
+    get:
+      operationId: getRuntimeDiagnostics
+      summary: Inspect worker, scheduler, and queue state
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Installation-wide runtime diagnostics.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RuntimeDiagnostics"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/profiles/{profile_id}/sources/{source_id}/status:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+      - $ref: "#/components/parameters/SourceId"
+    get:
+      operationId: getSourceStatus
+      summary: Inspect sanitized source scheduling state
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Sanitized source status.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SourceStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /v1/profiles/{profile_id}/sources/{source_id}/attempts:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+      - $ref: "#/components/parameters/SourceId"
+    get:
+      operationId: listSourceAttempts
+      summary: List sanitized source attempts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: A reverse-chronological page of attempts.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttemptList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/InvalidRequest"
+  /v1/profiles/{profile_id}/sources/{source_id}/attempts/{attempt_id}:
+    parameters:
+      - $ref: "#/components/parameters/ProfileId"
+      - $ref: "#/components/parameters/SourceId"
+      - $ref: "#/components/parameters/AttemptId"
+    get:
+      operationId: getSourceAttempt
+      summary: Inspect one sanitized source attempt
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Attempt detail filtered for the caller's role.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttemptDetail"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The attempt does not exist for the source.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
+  parameters:
+    ProfileId:
+      name: profile_id
+      in: path
+      required: true
+      schema:
+        type: string
+    SourceId:
+      name: source_id
+      in: path
+      required: true
+      schema:
+        type: string
+    AttemptId:
+      name: attempt_id
+      in: path
+      required: true
+      schema:
+        type: integer
   securitySchemes:
     # Opaque bearer tokens avoid sessions/password flows on the trusted-LAN API.
     # Remote-access hardening is a future phase, preferably via VPN/reverse proxy.
@@ -63,6 +180,12 @@ components:
             $ref: "#/components/schemas/ErrorEnvelope"
     Forbidden:
       description: The bearer token lacks a required grant.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    InvalidRequest:
+      description: Query parameters or cursor are invalid.
       content:
         application/json:
           schema:
@@ -123,3 +246,140 @@ components:
           type: array
           items:
             type: object
+    RuntimeDiagnostics:
+      type: object
+      additionalProperties: false
+      required:
+        - worker_count
+        - active_workers
+        - scheduler_last_tick_at
+        - queued_jobs
+        - leased_jobs
+        - observed_at
+      properties:
+        worker_count:
+          type: integer
+        active_workers:
+          type: integer
+        scheduler_last_tick_at:
+          type: string
+          format: date-time
+        queued_jobs:
+          type: integer
+        leased_jobs:
+          type: integer
+        observed_at:
+          type: string
+          format: date-time
+    SourceStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - source_id
+        - consecutive_failures
+      properties:
+        source_id:
+          type: string
+        last_success_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_attempt_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        consecutive_failures:
+          type: integer
+        attention_code:
+          type: string
+          nullable: true
+    AttemptSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - outcome
+        - started_at
+      properties:
+        id:
+          type: integer
+        outcome:
+          type: string
+        error_code:
+          type: string
+          nullable: true
+        duration_ms:
+          type: integer
+          nullable: true
+        started_at:
+          type: string
+          format: date-time
+    AttemptList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttemptSummary"
+        next_cursor:
+          type: string
+          nullable: true
+    AttemptStage:
+      type: object
+      additionalProperties: false
+      required:
+        - position
+        - name
+        - metadata
+        - recorded_at
+      properties:
+        position:
+          type: integer
+        name:
+          type: string
+        metadata:
+          type: object
+        recorded_at:
+          type: string
+          format: date-time
+    AttemptDetail:
+      allOf:
+        - $ref: "#/components/schemas/AttemptSummary"
+        - type: object
+          required:
+            - correlation_id
+            - stages
+          properties:
+            correlation_id:
+              type: string
+            classification:
+              type: string
+              nullable: true
+            error_message:
+              type: string
+              nullable: true
+            http_status:
+              type: integer
+              nullable: true
+            bytes_received:
+              type: integer
+              nullable: true
+            items_processed:
+              type: integer
+              nullable: true
+            completed_at:
+              type: string
+              format: date-time
+              nullable: true
+            stages:
+              type: array
+              items:
+                $ref: "#/components/schemas/AttemptStage"

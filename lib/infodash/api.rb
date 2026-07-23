@@ -10,6 +10,7 @@ module InfoDash
     require_relative "api/request_context"
     require_relative "api/error_renderer"
     require_relative "api/routes/health"
+    require_relative "api/routes/diagnostics"
 
     # Serialize returned Hash objects at the HTTP boundary. Hand-written JSON
     # middleware was rejected because Roda already supplies this focused plugin.
@@ -19,12 +20,13 @@ module InfoDash
     # Give each runtime an anonymous subclass with frozen dependencies. Roda's
     # inheritable opts preserve a normal Rack app without mutable process globals
     # or a service locator that would leak state between tests.
-    def self.build(token_verifier:, policy:, readiness:)
+    def self.build(token_verifier:, policy:, readiness:, diagnostics: nil)
       configured = Class.new(self)
       configured.opts[:dependencies] = {
         token_verifier: token_verifier,
         policy: policy,
-        readiness: readiness
+        readiness: readiness,
+        diagnostics: diagnostics
       }.freeze
       # Roda freezes production apps to finalize plugin state before exposing the
       # Rack callable. https://roda.jeremyevans.net/rdoc/classes/Roda.html
@@ -42,6 +44,14 @@ module InfoDash
       request.get "v1", "health", "ready" do
         Routes::Health.readiness(
           response: response,
+          authorization: request.env["HTTP_AUTHORIZATION"],
+          dependencies: self.class.opts.fetch(:dependencies)
+        )
+      end
+
+      request.on "v1" do
+        Routes::Diagnostics.route(
+          request: request,
           authorization: request.env["HTTP_AUTHORIZATION"],
           dependencies: self.class.opts.fetch(:dependencies)
         )
